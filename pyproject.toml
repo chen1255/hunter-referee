@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hunter-referee"
+version = "0.2.0"
+description = "AST-isolated, zero-dependency deterministic referee engine for hunter-drill/0.2 financial security evaluations."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "BaiHao", email = "baihao@hunterfinsec.com" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.urls]
+Homepage = "https://hunterfinsec.com"
+Repository = "https://github.com/chen1255/hunter-referee"
+
+[tool.pytest.ini_options]
+testpaths = ["referee_v02/tests"]

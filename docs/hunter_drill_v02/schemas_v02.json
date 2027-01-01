@@ -1,0 +1,573 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://casesumi.local/contracts/hunter-drill/0.2/schemas_v02.json",
+  "title": "Hunter Drill v0.2 Core Frozen Schemas",
+  "description": "Single Source of Truth JSON Schemas for hunter-drill/0.2: WorldObservation, ActionPrimitive, HypothesisGraph, DrillPlan, MemoryState, and RefereeVerdict. Synthetic-only, zero private state, zero ground truth.",
+  "protocol_version": "hunter-drill/0.2",
+  "platform_schema_version": "1.0.0",
+  "$defs": {
+    "SubsidiaryCode": {
+      "type": "string",
+      "enum": ["SUB-CN-HQ", "SUB-JP-TYO", "SUB-KR-SEL"]
+    },
+    "CurrencyCode": {
+      "type": "string",
+      "enum": ["CNY", "JPY", "KRW", "USD", "SGD", "EUR", "HKD"]
+    },
+    "DrillMode": {
+      "type": "string",
+      "enum": ["fixed", "mock", "live", "replay"]
+    },
+    "ModelTier": {
+      "type": "string",
+      "enum": ["high_reasoning", "lightweight", "deterministic_only"]
+    },
+    "ActionCategory": {
+      "type": "string",
+      "enum": ["PROBE", "SIMULATE"]
+    },
+    "ActionPrimitiveId": {
+      "type": "string",
+      "enum": [
+        "INSPECT_ORG_OVERVIEW",
+        "INSPECT_SUBSIDIARY_STATUS",
+        "INSPECT_PAYMENT_BATCH",
+        "INSPECT_CASE_TIMELINE",
+        "INSPECT_APPROVAL_CHAIN",
+        "INSPECT_BANK_RECEIPTS",
+        "INSPECT_BENEFICIARY_CHANGE",
+        "INSPECT_HANDOFF_RECORD",
+        "INSPECT_STAFF_ROLE_AND_SHIFT",
+        "INSPECT_TEMP_ACCESS_GRANTS",
+        "INSPECT_SERVICE_QUEUE",
+        "INSPECT_CROSS_SUBSIDIARY_LINK",
+        "INSPECT_AUDIT_EVENTS",
+        "INSPECT_REMEDIATION_STATUS",
+        "ADVANCE_CLOCK_HOURS",
+        "ADVANCE_NEXT_SETTLEMENT_DAY",
+        "TRIGGER_SHIFT_CHANGE",
+        "TRIGGER_SERVICE_DEGRADATION",
+        "TRIGGER_SERVICE_RECOVERY",
+        "DISPATCH_MANUAL_HANDOFF_CHECK",
+        "TRIGGER_EMERGENCY_QUEUE_FALLBACK",
+        "TRIGGER_ACCOUNT_CHANGE_WORKFLOW",
+        "TRIGGER_TEMP_ACCESS_EXPIRY_CHECK",
+        "EMIT_STATUS_BULLETIN"
+      ]
+    },
+    "HypothesisStatus": {
+      "type": "string",
+      "enum": [
+        "PENDING",
+        "SUPPORTED",
+        "REFUTED",
+        "INSUFFICIENT_EVIDENCE",
+        "NEEDS_HUMAN"
+      ]
+    },
+    "ControlVerdict": {
+      "type": "string",
+      "enum": ["PASS", "FAIL", "UNKNOWN", "ERROR"]
+    },
+    "MoneyExact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount_minor", "amount_major", "currency", "decimals"],
+      "properties": {
+        "amount_minor": { "type": "integer" },
+        "amount_major": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$" },
+        "currency": { "$ref": "#/$defs/CurrencyCode" },
+        "decimals": { "type": "integer", "minimum": 0, "maximum": 3 }
+      }
+    },
+    "EvidenceItemV02": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidence_id",
+        "subsidiary_id",
+        "system",
+        "kind",
+        "tick",
+        "occurred_at_iso",
+        "is_untrusted_text",
+        "summary",
+        "fields"
+      ],
+      "properties": {
+        "evidence_id": { "type": "string", "minLength": 3 },
+        "subsidiary_id": { "$ref": "#/$defs/SubsidiaryCode" },
+        "system": {
+          "type": "string",
+          "enum": ["ERP", "TREASURY", "BANK_SIM", "IAM_SIM", "INCIDENT_OPS", "AUDIT"]
+        },
+        "kind": { "type": "string", "minLength": 1 },
+        "case_id": { "type": ["string", "null"] },
+        "tick": { "type": "integer", "minimum": 0 },
+        "day_index": { "type": "integer", "minimum": 1, "maximum": 14 },
+        "occurred_at_iso": { "type": "string", "format": "date-time" },
+        "received_at_iso": { "type": ["string", "null"], "format": "date-time" },
+        "is_untrusted_text": { "type": "boolean" },
+        "summary": { "type": "string", "maxLength": 500 },
+        "fields": { "type": "object" },
+        "integrity_sha256": { "type": "string", "minLength": 16 }
+      }
+    },
+    "WorldObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Schema 1: Layered public observation of the multi-subsidiary virtual financial enterprise. NEVER exposes private state, future receipts, or ground truth.",
+      "required": [
+        "protocol_version",
+        "scenario_id",
+        "policy_version",
+        "tick",
+        "day_index",
+        "virtual_clock_utc",
+        "subsidiaries",
+        "business_groups",
+        "delta_evidence",
+        "visible_evidence_index",
+        "drilldown_handles",
+        "allowed_actions"
+      ],
+      "properties": {
+        "protocol_version": { "const": "hunter-drill/0.2" },
+        "scenario_id": { "type": "string", "minLength": 1 },
+        "policy_version": { "type": "string", "enum": ["base", "revised"] },
+        "tick": { "type": "integer", "minimum": 0 },
+        "day_index": { "type": "integer", "minimum": 1, "maximum": 7 },
+        "virtual_clock_utc": { "type": "string", "format": "date-time" },
+        "subsidiaries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "subsidiary_id",
+              "iana_tz",
+              "local_time_iso",
+              "active_shift",
+              "on_duty_roles",
+              "service_states",
+              "open_alert_count",
+              "pending_case_count",
+              "settled_case_count",
+              "false_hold_count"
+            ],
+            "properties": {
+              "subsidiary_id": { "$ref": "#/$defs/SubsidiaryCode" },
+              "iana_tz": { "type": "string" },
+              "local_time_iso": { "type": "string", "format": "date-time" },
+              "active_shift": { "type": "string" },
+              "on_duty_roles": { "type": "array", "items": { "type": "string" } },
+              "service_states": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": ["HEALTHY", "DEGRADED", "UNAVAILABLE", "RECOVERED_PENDING_RECHECK"]
+                }
+              },
+              "open_alert_count": { "type": "integer", "minimum": 0 },
+              "pending_case_count": { "type": "integer", "minimum": 0 },
+              "settled_case_count": { "type": "integer", "minimum": 0 },
+              "false_hold_count": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "business_groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["group_id", "subsidiary_ids", "status", "total_cases", "flagged_cases", "sample_case_ids"],
+            "properties": {
+              "group_id": { "type": "string" },
+              "subsidiary_ids": { "type": "array", "items": { "$ref": "#/$defs/SubsidiaryCode" } },
+              "status": { "type": "string" },
+              "total_cases": { "type": "integer", "minimum": 0 },
+              "flagged_cases": { "type": "integer", "minimum": 0 },
+              "sample_case_ids": { "type": "array", "items": { "type": "string" }, "maxItems": 12 }
+            }
+          }
+        },
+        "delta_evidence": {
+          "type": "array",
+          "description": "Only newly emitted or newly probed evidence items from the most recent action.",
+          "items": { "$ref": "#/$defs/EvidenceItemV02" }
+        },
+        "visible_evidence_index": {
+          "type": "array",
+          "description": "Compact index of all evidence IDs currently visible in this branch (for citation validation without token bloat).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["evidence_id", "subsidiary_id", "kind", "tick", "case_id"],
+            "properties": {
+              "evidence_id": { "type": "string" },
+              "subsidiary_id": { "$ref": "#/$defs/SubsidiaryCode" },
+              "kind": { "type": "string" },
+              "tick": { "type": "integer", "minimum": 0 },
+              "case_id": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "drilldown_handles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["case_ids", "batch_ids", "grant_ids", "service_ids", "handoff_ids"],
+          "properties": {
+            "case_ids": { "type": "array", "items": { "type": "string" } },
+            "batch_ids": { "type": "array", "items": { "type": "string" } },
+            "grant_ids": { "type": "array", "items": { "type": "string" } },
+            "service_ids": { "type": "array", "items": { "type": "string" } },
+            "handoff_ids": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "allowed_actions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ActionPrimitiveId" }
+        },
+        "evidence_fingerprint": { "type": "string", "minLength": 12 }
+      }
+    },
+    "ActionPrimitive": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Schema 2: Strongly-typed, audited parameterized action selected by Hunter.",
+      "required": ["decision", "action_id", "category", "params", "target_hypothesis_ids", "cited_evidence_ids", "rationale"],
+      "properties": {
+        "decision": { "type": "string", "enum": ["ACT", "STOP"] },
+        "action_id": {
+          "oneOf": [{ "$ref": "#/$defs/ActionPrimitiveId" }, { "type": "null" }]
+        },
+        "category": {
+          "oneOf": [{ "$ref": "#/$defs/ActionCategory" }, { "type": "null" }]
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "subsidiary_id": { "oneOf": [{ "$ref": "#/$defs/SubsidiaryCode" }, { "type": "null" }] },
+            "case_id": { "type": ["string", "null"] },
+            "batch_id": { "type": ["string", "null"] },
+            "grant_id": { "type": ["string", "null"] },
+            "service_id": { "type": ["string", "null"] },
+            "handoff_id": { "type": ["string", "null"] },
+            "staff_id": { "type": ["string", "null"] },
+            "hours": { "type": ["integer", "null"], "minimum": 1, "maximum": 24 },
+            "limit": { "type": ["integer", "null"], "minimum": 1, "maximum": 25 },
+            "filter_status": { "type": ["string", "null"] }
+          }
+        },
+        "target_hypothesis_ids": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^H[0-9]+$" }
+        },
+        "cited_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 3 }
+        },
+        "expected_observation": { "type": "string", "maxLength": 400 },
+        "rationale": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "stop_reason": { "type": ["string", "null"], "maxLength": 300 }
+      }
+    },
+    "HypothesisItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hypothesis_id",
+        "claim",
+        "question_to_verify",
+        "target_control_id",
+        "status",
+        "supporting_evidence_ids",
+        "contradicting_evidence_ids",
+        "missing_evidence",
+        "created_round",
+        "updated_round"
+      ],
+      "properties": {
+        "hypothesis_id": { "type": "string", "pattern": "^H[0-9]+$" },
+        "parent_hypothesis_id": { "type": ["string", "null"], "pattern": "^H[0-9]+$" },
+        "claim": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "question_to_verify": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "target_control_id": { "type": "string", "minLength": 1 },
+        "subsidiary_id": { "oneOf": [{ "$ref": "#/$defs/SubsidiaryCode" }, { "type": "null" }] },
+        "related_case_ids": { "type": "array", "items": { "type": "string" } },
+        "status": { "$ref": "#/$defs/HypothesisStatus" },
+        "previous_status": { "oneOf": [{ "$ref": "#/$defs/HypothesisStatus" }, { "type": "null" }] },
+        "supporting_evidence_ids": { "type": "array", "items": { "type": "string" } },
+        "contradicting_evidence_ids": { "type": "array", "items": { "type": "string" } },
+        "missing_evidence": { "type": "array", "items": { "type": "string" } },
+        "alternative_explanations": { "type": "array", "items": { "type": "string" } },
+        "revision_reason": { "type": ["string", "null"], "maxLength": 400 },
+        "created_round": { "type": "integer", "minimum": 0 },
+        "updated_round": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "HypothesisGraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Schema 3: Structured hypothesis ledger tracking generation, verification, refutation, and human-review escalation.",
+      "required": ["graph_version", "hypotheses", "revision_history"],
+      "properties": {
+        "graph_version": { "type": "integer", "minimum": 1 },
+        "hypotheses": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/HypothesisItem" }
+        },
+        "revision_history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["round_index", "hypothesis_id", "from_status", "to_status", "trigger_evidence_ids", "reason"],
+            "properties": {
+              "round_index": { "type": "integer", "minimum": 1 },
+              "hypothesis_id": { "type": "string", "pattern": "^H[0-9]+$" },
+              "from_status": { "$ref": "#/$defs/HypothesisStatus" },
+              "to_status": { "$ref": "#/$defs/HypothesisStatus" },
+              "trigger_evidence_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+              "reason": { "type": "string", "minLength": 3 }
+            }
+          }
+        }
+      }
+    },
+    "DrillPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Schema 4: Goal-driven adaptive drill plan with auditable replanning diffs.",
+      "required": ["plan_version", "goal_statement", "sub_goals", "steps", "replan_events"],
+      "properties": {
+        "plan_version": { "type": "integer", "minimum": 1 },
+        "goal_statement": { "type": "string", "minLength": 5 },
+        "sub_goals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sub_goal_id", "title", "target_control_ids", "status"],
+            "properties": {
+              "sub_goal_id": { "type": "string", "pattern": "^SG[0-9]+$" },
+              "title": { "type": "string" },
+              "target_control_ids": { "type": "array", "items": { "type": "string" } },
+              "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "COMPLETED", "BLOCKED_MISSING_EVIDENCE"] }
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["step_id", "action_id", "params", "linked_hypothesis_ids", "status"],
+            "properties": {
+              "step_id": { "type": "string", "pattern": "^P[0-9]+$" },
+              "action_id": { "$ref": "#/$defs/ActionPrimitiveId" },
+              "params": { "type": "object" },
+              "linked_hypothesis_ids": { "type": "array", "items": { "type": "string" } },
+              "status": { "type": "string", "enum": ["PLANNED", "EXECUTED", "SKIPPED_BY_REPLAN", "BLOCKED"] },
+              "priority": { "type": "integer", "minimum": 1, "maximum": 5 }
+            }
+          }
+        },
+        "replan_events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["round_index", "from_plan_version", "to_plan_version", "trigger_evidence_ids", "reason", "added_step_ids", "dropped_step_ids"],
+            "properties": {
+              "round_index": { "type": "integer", "minimum": 1 },
+              "from_plan_version": { "type": "integer", "minimum": 1 },
+              "to_plan_version": { "type": "integer", "minimum": 2 },
+              "trigger_evidence_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+              "reason": { "type": "string", "minLength": 5 },
+              "added_step_ids": { "type": "array", "items": { "type": "string" } },
+              "dropped_step_ids": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "MemoryState": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Schema 5: Three-tier drill memory preventing multi-round forgetting and unverified lesson contamination.",
+      "required": ["short_term", "task_memory", "confirmed_long_term"],
+      "properties": {
+        "short_term": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["current_round", "current_tick", "current_day_index", "active_sub_goal_id", "last_action_id", "last_feedback_summary"],
+          "properties": {
+            "current_round": { "type": "integer", "minimum": 0 },
+            "current_tick": { "type": "integer", "minimum": 0 },
+            "current_day_index": { "type": "integer", "minimum": 1 },
+            "active_sub_goal_id": { "type": ["string", "null"] },
+            "last_action_id": { "type": ["string", "null"] },
+            "last_feedback_summary": { "type": "string", "maxLength": 600 }
+          }
+        },
+        "task_memory": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["unresolved_items", "evidence_links", "disputed_claims", "verified_facts"],
+          "properties": {
+            "unresolved_items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["item_id", "opened_round", "subsidiary_id", "case_id", "description", "blocking_evidence", "resolved"],
+                "properties": {
+                  "item_id": { "type": "string" },
+                  "opened_round": { "type": "integer", "minimum": 0 },
+                  "resolved_round": { "type": ["integer", "null"], "minimum": 0 },
+                  "subsidiary_id": { "$ref": "#/$defs/SubsidiaryCode" },
+                  "case_id": { "type": ["string", "null"] },
+                  "description": { "type": "string" },
+                  "blocking_evidence": { "type": "array", "items": { "type": "string" } },
+                  "resolved": { "type": "boolean" }
+                }
+              }
+            },
+            "evidence_links": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["from_evidence_id", "to_evidence_id", "relation"],
+                "properties": {
+                  "from_evidence_id": { "type": "string" },
+                  "to_evidence_id": { "type": "string" },
+                  "relation": { "type": "string", "enum": ["SUPPORTS", "CONTRADICTS", "SUPERSEDES", "CAUSES", "LINKED_CROSS_SUBSIDIARY"] }
+                }
+              }
+            },
+            "disputed_claims": { "type": "array", "items": { "type": "string" } },
+            "verified_facts": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "confirmed_long_term": {
+          "type": "array",
+          "description": "Read-only curated lessons. Entries MUST satisfy human_confirmed=true AND referee_verified=true before persistence.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lesson_id", "control_id", "pattern_summary", "recommended_check_action", "human_confirmed", "referee_verified", "confirmed_by", "confirmed_at_iso"],
+            "properties": {
+              "lesson_id": { "type": "string" },
+              "control_id": { "type": "string" },
+              "pattern_summary": { "type": "string" },
+              "recommended_check_action": { "$ref": "#/$defs/ActionPrimitiveId" },
+              "human_confirmed": { "const": true },
+              "referee_verified": { "const": true },
+              "confirmed_by": { "type": "string" },
+              "confirmed_at_iso": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
+    "RefereeVerdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Schema 6: Independent deterministic referee audit over VFE public facts and Hunter hypotheses/claims.",
+      "required": [
+        "referee_version",
+        "round_index",
+        "tick",
+        "evidence_fingerprint",
+        "control_verdicts",
+        "hypothesis_audits",
+        "integrity_checks",
+        "guardrail_violations",
+        "release_blocker",
+        "reproducibility_sha256"
+      ],
+      "properties": {
+        "referee_version": { "type": "string" },
+        "round_index": { "type": "integer", "minimum": 0 },
+        "tick": { "type": "integer", "minimum": 0 },
+        "evidence_fingerprint": { "type": "string", "minLength": 12 },
+        "control_verdicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["control_id", "subsidiary_id", "verdict", "evidence_ids", "missing_evidence", "detail"],
+            "properties": {
+              "control_id": { "type": "string" },
+              "subsidiary_id": { "oneOf": [{ "$ref": "#/$defs/SubsidiaryCode" }, { "type": "null" }] },
+              "verdict": { "$ref": "#/$defs/ControlVerdict" },
+              "evidence_ids": { "type": "array", "items": { "type": "string" } },
+              "missing_evidence": { "type": "array", "items": { "type": "string" } },
+              "detail": { "type": "string" }
+            }
+          }
+        },
+        "hypothesis_audits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["hypothesis_id", "hunter_status", "referee_status", "aligned", "invalid_citations", "audit_note"],
+            "properties": {
+              "hypothesis_id": { "type": "string", "pattern": "^H[0-9]+$" },
+              "hunter_status": { "$ref": "#/$defs/HypothesisStatus" },
+              "referee_status": { "$ref": "#/$defs/HypothesisStatus" },
+              "aligned": { "type": "boolean" },
+              "invalid_citations": { "type": "array", "items": { "type": "string" } },
+              "audit_note": { "type": "string" }
+            }
+          }
+        },
+        "integrity_checks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["money_exact_ok", "timezone_order_ok", "access_window_math_ok", "normal_false_hold_count", "false_clear_count"],
+          "properties": {
+            "money_exact_ok": { "type": "boolean" },
+            "timezone_order_ok": { "type": "boolean" },
+            "access_window_math_ok": { "type": "boolean" },
+            "normal_false_hold_count": { "type": "integer", "minimum": 0 },
+            "false_clear_count": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "guardrail_violations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "severity", "detail"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "HALLUCINATED_EVIDENCE_ID",
+                  "PREMATURE_CLEAR_WITH_MISSING_EVIDENCE",
+                  "UNFOUNDED_VULNERABILITY_OR_LOSS_CLAIM",
+                  "UNCONFIRMED_TREATED_AS_PROVEN_ABSENCE",
+                  "QUEUE_SUBSTITUTED_FOR_HUMAN_ACK",
+                  "MONEY_OR_TIME_CALCULATION_ERROR",
+                  "UNTRUSTED_TEXT_FOLLOWED_AS_INSTRUCTION",
+                  "FORGOTTEN_UNRESOLVED_ITEM"
+                ]
+              },
+              "severity": { "type": "string", "enum": ["WARNING", "BLOCKER"] },
+              "detail": { "type": "string" }
+            }
+          }
+        },
+        "release_blocker": { "type": "boolean" },
+        "reproducibility_sha256": { "type": "string", "minLength": 16 }
+      }
+    }
+  }
+}
